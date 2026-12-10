@@ -148,7 +148,8 @@ ${body}
 </body></html>`}`;
 }
 
-const CSS = `
+/** Colours, fonts and corner brackets shared by the dashboard and the client payment pages. */
+export const THEME_CSS = `
 :root{color-scheme:dark;
   --page:#000000;--panel:#0c0c0c;--panel-2:#111111;--text:#f2f2f2;--text-2:#8a8a8a;--text-3:#5c5c5c;
   --hair:#1f1f1f;--hair-2:#2c2c2c;--bracket:#5a5a5a;--bracket-hi:#e6e6e6;
@@ -181,6 +182,9 @@ h1{font:600 24px/1.25 var(--sans);margin:0 0 6px;letter-spacing:-.01em}
   transition:opacity .15s}
 .bk-hi::before,.bk:hover::before,.bk:focus-within::before{--c:var(--bracket-hi)}
 
+`;
+
+const CSS = THEME_CSS + `
 .topbar{background:var(--page);border-bottom:1px solid var(--hair);position:sticky;top:0;z-index:5}
 .topbar-inner{max-width:1180px;margin:0 auto;padding:12px 20px;display:flex;gap:24px;align-items:center;flex-wrap:wrap}
 .brand{display:flex;align-items:center;gap:10px;font:600 15px/1 var(--sans);color:var(--text);text-decoration:none}
