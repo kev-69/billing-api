@@ -6,6 +6,7 @@ import {
 import { addMonths, currentBillingPeriod, localDate, periodLabel, periodsLabel } from "../src/domain/period.js";
 import { renderMessage } from "../src/domain/templates.js";
 import { toGsmText } from "../src/messaging/providers.js";
+import { amountMatches } from "../src/payments.js";
 
 const state = (over: Partial<AccountState> = {}): AccountState => ({
   unpaid: [],
@@ -133,4 +134,14 @@ describe("formatting", () => {
       "covering November 2026 - December 2026. Kofi's \"site\"...",
     );
   });
+});
+
+describe("amountMatches", () => {
+  const tx = (amount: number, requested_amount?: number, currency = "GHS") =>
+    ({ id: 1, status: "success", reference: "r", amount, requested_amount, currency });
+  it("accepts the exact amount", () => expect(amountMatches(tx(500), 500)).toBe(true));
+  it("accepts a fee passed to the customer", () => expect(amountMatches(tx(510, 500), 500)).toBe(true));
+  it("rejects a short payment", () => expect(amountMatches(tx(400, 400), 500)).toBe(false));
+  it("rejects a different requested amount", () => expect(amountMatches(tx(510, 505), 500)).toBe(false));
+  it("rejects another currency", () => expect(amountMatches(tx(500, 500, "NGN"), 500)).toBe(false));
 });

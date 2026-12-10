@@ -4,7 +4,10 @@ export interface PaystackTransaction {
   id: number;
   status: "success" | "failed" | "abandoned" | "ongoing" | "pending" | "reversed" | string;
   reference: string;
-  amount: number; // pesewas
+  /** What the customer was charged, in pesewas. Includes Paystack's fee when fees are passed to the customer. */
+  amount: number;
+  /** The amount we asked for, before any fee passed to the customer. Paystack omits it on some older transactions. */
+  requested_amount?: number;
   currency: string;
 }
 

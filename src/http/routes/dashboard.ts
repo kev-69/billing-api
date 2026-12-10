@@ -65,7 +65,7 @@ function errorText(err: unknown): string {
 }
 
 export const dashboardRoutes =
-  ({ db, cfg, daily, admin }: Deps): FastifyPluginAsync =>
+  ({ db, cfg, daily, admin, payments }: Deps): FastifyPluginAsync =>
   async (app) => {
     const throttle = new LoginThrottle();
     const tz = cfg.TIMEZONE;
@@ -388,9 +388,27 @@ export const dashboardRoutes =
           <thead><tr><th>Received</th><th>Client</th><th>Covers</th><th>Method</th><th>Reference</th><th class="num">Amount</th></tr></thead>
           <tbody>${rows.map((p) => html`<tr>
             <td>${when(p.paid_at, tz)}</td><td><a href="/dashboard/clients/${p.client_id}">${p.name}</a></td>
-            <td>${p.status === "mismatch" ? badge("critical", "Amount mismatch, not applied") : periodsLabel(p.periods ?? [])}</td>
+            <td>${p.status === "mismatch" ? html`${badge("critical", "Amount mismatch, not applied")}
+              <form class="inline" method="post" action="/dashboard/payments/${p.reference}/recheck"><button class="btn btn-sm" type="submit">Re-check with Paystack</button></form>` : periodsLabel(p.periods ?? [])}</td>
             <td>${p.method}</td><td class="small muted">${p.reference}</td><td class="num">${GHS(p.amount_pesewas)}</td></tr>`)}</tbody></table>`}
         </div>`);
+    });
+
+    app.post<{ Params: { reference: string } }>("/payments/:reference/recheck", async (req, reply) => {
+      try {
+        const result = await payments.confirm(req.params.reference, { recheck: true });
+        const text: Record<string, [string, string]> = {
+          paid: ["ok", "Payment confirmed and applied. The client's receipt is on its way."],
+          already_processed: ["ok", "That payment was already applied."],
+          mismatch: ["err", "Paystack still reports a different amount. Check the transaction in Paystack."],
+          not_successful: ["err", "Paystack does not show this payment as successful."],
+          unknown_reference: ["err", "Unknown payment reference."],
+        };
+        const [kind, msg] = text[result] ?? ["err", result];
+        return back(reply, "/dashboard/payments", kind as "ok" | "err", msg);
+      } catch (err) {
+        return back(reply, "/dashboard/payments", "err", errorText(err));
+      }
     });
 
     // ---------------------------------------------------------------- messages

@@ -6,9 +6,19 @@ import { loadAccountState } from "./account.js";
 import { formatCedis, maxPayableMonths, planAllocation, quote } from "./domain/billing.js";
 import { currentBillingPeriod, localDate, periodsLabel } from "./domain/period.js";
 import { enqueueAdmin, enqueueForClient } from "./messaging/outbox.js";
-import type { PaystackApi } from "./paystack/client.js";
+import type { PaystackApi, PaystackTransaction } from "./paystack/client.js";
 
 export class PaymentError extends Error {}
+
+/**
+ * True when Paystack collected the amount we asked for, in GHS. With "pass charges to customer" switched on,
+ * `amount` is the bill plus Paystack's fee and `requested_amount` is the bill, so compare against the latter.
+ */
+export function amountMatches(tx: PaystackTransaction, expectedPesewas: number): boolean {
+  if (tx.currency !== "GHS") return false;
+  const requested = tx.requested_amount ?? tx.amount;
+  return requested === expectedPesewas && tx.amount >= expectedPesewas;
+}
 
 export type ConfirmResult = "paid" | "already_processed" | "unknown_reference" | "not_successful" | "mismatch";
 
@@ -53,19 +63,21 @@ export class Payments {
    * Safe to call any number of times for the same reference (webhook retries, callback page reloads):
    * only the call that flips the intent from pending to paid does anything.
    */
-  async confirm(reference: string): Promise<ConfirmResult> {
+  async confirm(reference: string, opts: { recheck?: boolean } = {}): Promise<ConfirmResult> {
     const { rows } = await this.db.query<{ client_id: string; months: number; amount_pesewas: number; status: string }>(
       `SELECT client_id, months, amount_pesewas, status FROM payment_intents WHERE reference = $1`,
       [reference],
     );
     const intent = rows[0];
     if (!intent) return "unknown_reference"; // e.g. another product on the same Paystack account
-    if (intent.status !== "pending") return "already_processed";
+    // `recheck` lets the admin retry a payment that an earlier version wrongly flagged as a mismatch.
+    const open = opts.recheck ? ["pending", "mismatch"] : ["pending"];
+    if (!open.includes(intent.status)) return "already_processed";
 
     const tx = await this.paystack.verify(reference);
     if (!tx || tx.status !== "success") return "not_successful";
 
-    if (tx.amount !== intent.amount_pesewas || tx.currency !== "GHS") {
+    if (!amountMatches(tx, intent.amount_pesewas)) {
       const flipped = await this.db.query(
         `UPDATE payment_intents SET status = 'mismatch', paystack_transaction_id = $2 WHERE reference = $1 AND status = 'pending'`,
         [reference, tx.id],
@@ -84,8 +96,8 @@ export class Payments {
       const client = clientRes.rows[0]!;
       const flipped = await q.query(
         `UPDATE payment_intents SET status = 'paid', paid_at = now(), paystack_transaction_id = $2
-          WHERE reference = $1 AND status = 'pending'`,
-        [reference, tx.id],
+          WHERE reference = $1 AND status = ANY($3::text[])`,
+        [reference, tx.id, open],
       );
       if (!flipped.rowCount) return "already_processed" as const;
 
@@ -109,7 +121,7 @@ export class Payments {
       await enqueueForClient(q, this.cfg, client, `receipt:${reference}`, "receipt", {
         business: this.cfg.BUSINESS_NAME,
         name: client.name,
-        amount: formatCedis(tx.amount),
+        amount: formatCedis(intent.amount_pesewas),
         periods: periodsLabel(plan.coveredPeriods),
         reference,
       });

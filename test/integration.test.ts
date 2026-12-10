@@ -31,8 +31,8 @@ class FakePaystack implements PaystackApi {
   async verify(reference: string) {
     return this.txs.get(reference) ?? null;
   }
-  succeed(reference: string, amount: number) {
-    this.txs.set(reference, { id: Math.floor(Math.random() * 1e9), status: "success", reference, amount, currency: "GHS" });
+  succeed(reference: string, amount: number, requested_amount?: number) {
+    this.txs.set(reference, { id: Math.floor(Math.random() * 1e9), status: "success", reference, amount, requested_amount, currency: "GHS" });
   }
 }
 
@@ -191,6 +191,32 @@ describe.skipIf(!url)("billing flow (Postgres)", () => {
     expect(await payments.confirm(reference)).toBe("already_processed");
     expect(await count(`SELECT count(*) n FROM invoices WHERE status = 'unpaid'`)).toBe(1);
     expect(await count(`SELECT count(*) n FROM messages WHERE event_key = $1`, [`admin:mismatch:${reference}`])).toBe(1);
+  });
+
+  it("accepts a payment where the customer also paid Paystack's fee", async () => {
+    const c = await addClient("alpha", 5);
+    await daily.run(now);
+    await payments.startCheckout(c, 1);
+    const { reference } = paystack.initialized[0]!;
+    paystack.succeed(reference, 510, 500); // GHS 5 bill + GHS 0.10 fee passed to the customer
+    expect(await payments.confirm(reference)).toBe("paid");
+    expect(await count(`SELECT count(*) n FROM invoices WHERE status = 'unpaid'`)).toBe(0);
+    const receipt = await db.query<{ vars: { amount: string } }>(`SELECT vars FROM messages WHERE kind = 'receipt' LIMIT 1`);
+    expect(receipt.rows[0]!.vars.amount).toBe("5");
+  });
+
+  it("re-checks a payment that was flagged as a mismatch and applies it once", async () => {
+    const c = await addClient("alpha", 5);
+    await daily.run(now);
+    await payments.startCheckout(c, 1);
+    const { reference } = paystack.initialized[0]!;
+    await db.query(`UPDATE payment_intents SET status = 'mismatch' WHERE reference = $1`, [reference]);
+    paystack.succeed(reference, 510, 500);
+    expect(await payments.confirm(reference)).toBe("already_processed"); // webhooks never reopen it
+    expect(await payments.confirm(reference, { recheck: true })).toBe("paid");
+    expect(await payments.confirm(reference, { recheck: true })).toBe("already_processed");
+    expect(await count(`SELECT count(*) n FROM invoices WHERE status = 'unpaid'`)).toBe(0);
+    expect(await count(`SELECT count(*) n FROM messages WHERE kind = 'receipt'`)).toBe(1);
   });
 
   it("sends one reminder per schedule step and alerts admin after more than 2 unpaid months", async () => {

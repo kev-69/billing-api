@@ -13,7 +13,7 @@ export function sameSecret(a: string, b: string) {
 
 /** JSON API for scripts and curl. The web dashboard at /dashboard does the same things in a browser. */
 export const adminRoutes =
-  ({ db, cfg, daily, admin }: Deps): FastifyPluginAsync =>
+  ({ db, cfg, daily, admin, payments }: Deps): FastifyPluginAsync =>
   async (app) => {
     app.addHook("onRequest", async (req, reply) => {
       const header = req.headers.authorization ?? "";
@@ -85,6 +85,11 @@ export const adminRoutes =
       return rows;
     });
     app.post<{ Params: { id: string } }>("/messages/:id/retry", async (req) => admin.retryMessage(req.params.id));
+
+    /** Re-verify a payment with Paystack, including one flagged as an amount mismatch, and apply it if it checks out. */
+    app.post<{ Params: { reference: string } }>("/payments/:reference/recheck", async (req) => ({
+      result: await payments.confirm(req.params.reference, { recheck: true }),
+    }));
 
     /** Run the daily job now. Idempotent: safe to call repeatedly. */
     app.post("/jobs/daily", async () => daily.run());
