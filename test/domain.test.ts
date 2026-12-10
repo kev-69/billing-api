@@ -5,6 +5,7 @@ import {
 } from "../src/domain/billing.js";
 import { addMonths, currentBillingPeriod, localDate, periodLabel, periodsLabel } from "../src/domain/period.js";
 import { renderMessage } from "../src/domain/templates.js";
+import { toGsmText } from "../src/messaging/providers.js";
 
 const state = (over: Partial<AccountState> = {}): AccountState => ({
   unpaid: [],
@@ -102,5 +103,34 @@ describe("formatting", () => {
     expect(m.text).toBe("Yo Ama, 250 please: https://x/pay/t");
     expect(m.subject).toBe("Acme: your hosting bill for December 2026");
     expect(m.whatsapp).toEqual({ template: "hosting_bill", params: ["Ama", "December 2026", "250", "https://x/pay/t"] });
+  });
+
+  it("keeps the SMS bill short and the receipt free of references", () => {
+    const bill = renderMessage("bill", { name: "Ama", period: "December 2026", amount: "250", pay_url: "https://x/pay/t", business: "Acme", arrears: "", max_prepaid: "3" });
+    expect(bill.text).toBe("Hi Ama, your hosting bill from Acme for December 2026 is GHS 250.\nPay with MoMo or card: https://x/pay/t");
+    const receipt = renderMessage("receipt", { name: "Ama", amount: "500", periods: "December 2026 – January 2027", reference: "acme-123", business: "Acme" });
+    expect(receipt.text).toBe("Thank you Ama! We received GHS 500 for your hosting, covering December 2026 – January 2027.");
+    expect(receipt.text + receipt.html).not.toContain("acme-123");
+    expect(receipt.whatsapp.params).toEqual(["Ama", "500", "December 2026 – January 2027"]);
+  });
+
+  it("renders a designed HTML email with a pay button, escaping client data", () => {
+    const m = renderMessage("bill", { name: "Ama <script>", period: "December 2026", amount: "250", pay_url: "https://x/pay/t?a=1&b=2", business: "Acme", arrears: "", max_prepaid: "3" });
+    expect(m.html).toContain('href="https://x/pay/t?a=1&amp;b=2"');
+    expect(m.html).toContain("Pay GHS 250 now");
+    expect(m.html).toContain("Ama &lt;script&gt;");
+    expect(m.html).not.toContain("<script>");
+    expect(m.html).toContain("up to 3 months ahead");
+    const withArrears = renderMessage("bill", { name: "Ama", period: "December 2026", amount: "250", pay_url: "u", business: "Acme", arrears: " You also have GHS 250 outstanding from November 2026, so the total due is GHS 500.", max_prepaid: "3" });
+    expect(withArrears.html).toContain(">Pay now<");
+    expect(withArrears.html).toContain("total due is GHS 500");
+    expect(renderMessage("reminder", { name: "Ama", outstanding: "250", unpaid_periods: "November 2026", pay_url: "u", business: "Acme" }).html).toContain(">Pay now<");
+    expect(renderMessage("admin_alert", { title: "t", text: "x" }).html).toBeUndefined();
+  });
+
+  it("keeps SMS text in the GSM alphabet so it isn't billed as Unicode", () => {
+    expect(toGsmText("covering November 2026 \u2013 December 2026. Kofi\u2019s \u201Csite\u201D\u2026")).toBe(
+      "covering November 2026 - December 2026. Kofi's \"site\"...",
+    );
   });
 });

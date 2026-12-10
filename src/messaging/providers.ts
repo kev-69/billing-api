@@ -33,9 +33,29 @@ export class EmailProvider implements Provider {
     this.transport = nodemailer.createTransport(smtpUrl);
   }
   async send(recipient: string, msg: Rendered) {
-    const info = await this.transport.sendMail({ from: this.from, to: recipient, subject: msg.subject, text: msg.text });
+    const info = await this.transport.sendMail({
+      from: this.from,
+      to: recipient,
+      subject: msg.subject,
+      text: msg.text,
+      ...(msg.html ? { html: msg.html } : {}),
+    });
     return { id: info.messageId };
   }
+}
+
+/**
+ * Replaces typographic characters with plain ones. A single character outside the GSM SMS alphabet
+ * (an en dash, curly quote, ...) turns the whole SMS into Unicode: 70 chars per part instead of 160.
+ */
+export function toGsmText(text: string): string {
+  return text
+    .replace(/[\u2013\u2014\u2212]/g, "-")
+    .replace(/[\u2018\u2019\u201A\u2032]/g, "'")
+    .replace(/[\u201C\u201D\u201E\u2033]/g, '"')
+    .replace(/\u2026/g, "...")
+    .replace(/[\u00A0\u2009\u202F]/g, " ")
+    .replace(/\u00B7/g, "-");
 }
 
 /** Arkesel SMS (Ghana). https://developers.arkesel.com */
@@ -45,7 +65,7 @@ export class ArkeselSmsProvider implements Provider {
     const res = await fetch("https://sms.arkesel.com/api/v2/sms/send", {
       method: "POST",
       headers: { "api-key": this.apiKey, "Content-Type": "application/json" },
-      body: JSON.stringify({ sender: this.sender, message: msg.text, recipients: [recipient] }),
+      body: JSON.stringify({ sender: this.sender, message: toGsmText(msg.text), recipients: [recipient] }),
       signal: AbortSignal.timeout(15_000),
     });
     if (!res.ok) throw await httpError("Arkesel", res);

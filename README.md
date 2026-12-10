@@ -88,7 +88,7 @@ With `DELIVERY_MODE=first`, only the first channel is used and the others become
 |---|---|
 | `hosting_bill` | `{{1}}` name, `{{2}}` month, `{{3}}` amount, `{{4}}` pay link |
 | `hosting_reminder` | `{{1}}` name, `{{2}}` amount outstanding, `{{3}}` months, `{{4}}` pay link |
-| `hosting_receipt` | `{{1}}` name, `{{2}}` amount, `{{3}}` months covered, `{{4}}` reference |
+| `hosting_receipt` | `{{1}}` name, `{{2}}` amount, `{{3}}` months covered |
 | `hosting_admin_alert` | `{{1}}` text (only needed if `ADMIN_CHANNEL=whatsapp`) |
 
   Example `hosting_bill` body: *Hi {{1}}, your hosting bill for {{2}} is GHS {{3}}. Pay securely with MoMo or card: {{4}}*
@@ -105,6 +105,8 @@ These placeholders are available:
 - **Receipt:** `{{amount}}`, `{{periods}}`, `{{reference}}`
 
 WhatsApp always uses the approved template text.
+
+Emails for bills, reminders and receipts are designed HTML (with a **Pay now** button), plus a plain-text copy for mail apps that don't show HTML. A client's custom text replaces the greeting paragraph, and the layout and button stay. SMS text is converted to the basic SMS character set before sending, so curly quotes or dashes don't switch it to Unicode, which fits only 70 characters per SMS part instead of 160.
 
 ## Admin API
 

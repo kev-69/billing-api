@@ -1,3 +1,5 @@
+import { renderEmailHtml } from "./email-html.js";
+
 export type MessageKind = "bill" | "reminder" | "receipt" | "admin_overdue" | "admin_alert";
 
 export type Vars = Record<string, string>;
@@ -8,8 +10,7 @@ export const DEFAULT_TEMPLATES: Record<MessageKind, { subject: string; text: str
     subject: "{{business}}: your hosting bill for {{period}}",
     text:
       "Hi {{name}}, your hosting bill from {{business}} for {{period}} is GHS {{amount}}.{{arrears}}\n" +
-      "Pay securely (MoMo or card): {{pay_url}}\n" +
-      "You can also pay up to {{max_prepaid}} months ahead from the same link.",
+      "Pay with MoMo or card: {{pay_url}}",
   },
   reminder: {
     subject: "{{business}}: payment reminder",
@@ -19,7 +20,7 @@ export const DEFAULT_TEMPLATES: Record<MessageKind, { subject: string; text: str
   },
   receipt: {
     subject: "{{business}}: payment received, thank you",
-    text: "Thank you {{name}}! We received GHS {{amount}} covering {{periods}}. Reference: {{reference}}",
+    text: "Thank you {{name}}! We received GHS {{amount}} for your hosting, covering {{periods}}.",
   },
   admin_overdue: {
     subject: "[Billing] {{name}} has {{unpaid_months}} unpaid months",
@@ -40,7 +41,7 @@ export const DEFAULT_TEMPLATES: Record<MessageKind, { subject: string; text: str
 export const WHATSAPP_TEMPLATES: Record<MessageKind, { name: string; params: string[] }> = {
   bill: { name: "hosting_bill", params: ["name", "period", "amount", "pay_url"] },
   reminder: { name: "hosting_reminder", params: ["name", "outstanding", "unpaid_periods", "pay_url"] },
-  receipt: { name: "hosting_receipt", params: ["name", "amount", "periods", "reference"] },
+  receipt: { name: "hosting_receipt", params: ["name", "amount", "periods"] },
   admin_overdue: { name: "hosting_admin_alert", params: ["text"] },
   admin_alert: { name: "hosting_admin_alert", params: ["text"] },
 };
@@ -51,7 +52,10 @@ export function render(template: string, vars: Vars): string {
 
 export interface Rendered {
   subject: string;
+  /** Plain text: the SMS body, and the plain-text part of emails. */
   text: string;
+  /** Designed HTML email body (client messages only). */
+  html?: string;
   whatsapp: { template: string; params: string[] };
 }
 
@@ -64,6 +68,7 @@ export function renderMessage(kind: MessageKind, vars: Vars, overrides: Partial<
   return {
     subject: render(overrides[`${kind}_subject`] ?? base.subject, vars),
     text,
+    html: renderEmailHtml(kind, vars, overrides[kind] ? text : undefined),
     whatsapp: { template: wa.name, params: wa.params.map((p) => waVars[p] ?? "") },
   };
 }
