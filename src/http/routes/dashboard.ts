@@ -113,7 +113,7 @@ export const dashboardRoutes =
     app.get("/login", async (req, reply) => {
       if (isLoggedIn(cfg, req)) return reply.redirect("/dashboard", 303);
       return page(reply, { title: "Log in", authed: false, flash: flashFrom(req) }, html`
-        <div class="login card">
+        <div class="login card bk">
           <div class="brand"><span class="brand-mark" aria-hidden="true">${cfg.BUSINESS_NAME.slice(0, 1)}</span>${cfg.BUSINESS_NAME}<span class="brand-sub">Billing</span></div>
           <form method="post" action="/dashboard/login">
             <label for="password">Password</label>
@@ -154,7 +154,7 @@ export const dashboardRoutes =
 
       return page(reply, { title: "Overview", active: "overview", flash: flashFrom(req) }, html`
         <div class="page-head">
-          <div><h1>Overview</h1><div class="muted">${new Date().toLocaleDateString("en-GB", { timeZone: tz, weekday: "long", day: "numeric", month: "long", year: "numeric" })}</div></div>
+          <div><div class="eyebrow">Billing // Overview</div><h1>Overview</h1><div class="muted">${new Date().toLocaleDateString("en-GB", { timeZone: tz, weekday: "long", day: "numeric", month: "long", year: "numeric" })}</div></div>
           <form method="post" action="/dashboard/jobs/daily" data-confirm="Run billing now? Safe to repeat: nobody is billed or messaged twice.">
             <button class="btn" type="submit">Run billing check now</button>
           </form>
@@ -168,8 +168,8 @@ export const dashboardRoutes =
         </div>
 
         <div class="grid-2">
-          <div class="card">${chart}</div>
-          <div class="card">
+          <div class="card bk"><h2>Collected per month · GHS · last 6 months</h2>${chart}</div>
+          <div class="card bk">
             <h2>Needs attention</h2>
             ${o.attention.length === 0
               ? html`<div class="empty">${badge("good", "All clients are paid up")}</div>`
@@ -182,7 +182,7 @@ export const dashboardRoutes =
         </div>
 
         <div class="grid-2" style="margin-top:16px">
-          <div class="card">
+          <div class="card bk">
             <h2>Recent payments</h2>
             ${o.recentPayments.length === 0 ? html`<div class="empty">No payments yet.</div>` : html`<div class="table-scroll"><table>
               <thead><tr><th>Client</th><th>Covers</th><th class="hide-sm">Method</th><th class="num">Amount</th><th class="hide-sm">Received</th></tr></thead>
@@ -192,7 +192,7 @@ export const dashboardRoutes =
                 <td class="hide-sm">${p.method}</td><td class="num">${GHS(p.amount_pesewas)}</td><td class="hide-sm">${when(p.paid_at, tz)}</td></tr>`)}</tbody></table></div>`}
             <p><a href="/dashboard/payments">All payments →</a></p>
           </div>
-          <div class="card">
+          <div class="card bk">
             <h2>Messages (last 30 days)</h2>
             <dl class="kv">
               <dt>Sent</dt><dd>${o.messages.sent ?? 0}</dd>
@@ -243,9 +243,9 @@ export const dashboardRoutes =
     app.get("/clients", async (req, reply) => {
       const clients = await clientList(db);
       return page(reply, { title: "Clients", active: "clients", flash: flashFrom(req) }, html`
-        <div class="page-head"><div><h1>Clients</h1><div class="muted">${clients.filter((c) => c.active).length} active · billed on the ${cfg.BILLING_DAY}th</div></div>
+        <div class="page-head"><div><div class="eyebrow">Billing // Clients</div><h1>Clients</h1><div class="muted">${clients.filter((c) => c.active).length} active · billed on the ${cfg.BILLING_DAY}th</div></div>
           <a class="btn btn-primary" href="/dashboard/clients/new">+ Add client</a></div>
-        <div class="card table-scroll">${clients.length === 0 ? html`<div class="empty">No clients yet. <a href="/dashboard/clients/new">Add your first client</a>.</div>` : html`<table>
+        <div class="card bk flush table-scroll">${clients.length === 0 ? html`<div class="empty">No clients yet. <a href="/dashboard/clients/new">Add your first client</a>.</div>` : html`<table>
           <thead><tr><th>Client</th><th>Status</th><th class="num">Monthly</th><th class="num">Outstanding</th><th>Paid through</th><th>Channels</th></tr></thead>
           <tbody>${clients.map((c) => html`<tr>
             <td><a href="/dashboard/clients/${c.id}"><strong>${c.name}</strong></a><div class="small muted">${c.code}</div></td>
@@ -259,8 +259,8 @@ export const dashboardRoutes =
 
     app.get("/clients/new", async (req, reply) =>
       page(reply, { title: "Add client", active: "clients", flash: flashFrom(req) }, html`
-        <div class="page-head"><div><a href="/dashboard/clients">← Clients</a><h1>Add client</h1></div></div>
-        <form class="card" method="post" action="/dashboard/clients">${clientFields(null, true)}
+        <div class="page-head"><div><div class="eyebrow"><a href="/dashboard/clients">Clients</a> // New</div><h1>Add client</h1></div></div>
+        <form class="card bk" method="post" action="/dashboard/clients"><h2>Client details</h2>${clientFields(null, true)}
           <p><button class="btn btn-primary" type="submit">Add client</button></p></form>`),
     );
 
@@ -285,7 +285,7 @@ export const dashboardRoutes =
 
       return page(reply, { title: client.name, active: "clients", flash: flashFrom(req) }, html`
         <div class="page-head">
-          <div><a href="/dashboard/clients">← Clients</a><h1>${client.name}</h1>
+          <div><div class="eyebrow"><a href="/dashboard/clients">Clients</a> // ${client.code}</div><h1>${client.name}</h1>
             <div class="actions">${clientStatus(client.active, unpaid.length, cfg.MAX_UNPAID_MONTHS)}<span class="muted small">${client.code}</span></div></div>
         </div>
         <div class="tiles">
@@ -295,7 +295,7 @@ export const dashboardRoutes =
           ${tile("Total paid", GHS(d.payments.filter((p) => p.status === "paid").reduce((s, p) => s + p.amount_pesewas, 0)), `${d.payments.length} payment(s)`)}
         </div>
 
-        <div class="card">
+        <div class="card bk">
           <h2>Payment link</h2>
           <div class="copy"><input id="paylink" readonly value="${link}"><button class="btn" type="button" data-copy="paylink">Copy</button>
             <a class="btn" href="${link}" target="_blank" rel="noopener">Open</a>
@@ -304,7 +304,7 @@ export const dashboardRoutes =
           <p class="hint">Included in every bill and reminder. The client picks how many months to pay (up to ${cfg.MAX_PREPAID_MONTHS} ahead).</p>
         </div>
 
-        <div class="card">
+        <div class="card bk">
           <h2>Invoices</h2>
           ${d.invoices.length === 0 ? html`<div class="empty">No invoices yet. First bill: ${cfg.BILLING_DAY}th of ${periodLabel(client.billing_start_period)}.</div>` : html`<div class="table-scroll"><table>
             <thead><tr><th>Month</th><th>Status</th><th class="num">Amount</th><th class="hide-sm">Billed</th><th class="hide-sm">Paid</th><th></th></tr></thead>
@@ -324,19 +324,19 @@ export const dashboardRoutes =
         </div>
 
         <div class="grid-2">
-          <div class="card"><h2>Messages</h2>${d.messages.length === 0 ? html`<div class="empty">No messages yet.</div>` : html`<div class="table-scroll"><table>
+          <div class="card bk"><h2>Messages</h2>${d.messages.length === 0 ? html`<div class="empty">No messages yet.</div>` : html`<div class="table-scroll"><table>
             <thead><tr><th>Message</th><th>Status</th><th>When</th></tr></thead>
             <tbody>${d.messages.map((m) => html`<tr>
               <td>${KIND[m.kind] ?? m.kind}<div class="small muted">${CHANNEL[m.channel] ?? m.channel} · ${m.recipient}</div></td>
               <td>${messageStatus(m.status)}${m.last_error && m.status !== "sent" ? html`<div class="small muted">${m.last_error.slice(0, 90)}</div>` : ""}</td>
               <td>${when(m.sent_at ?? m.created_at, tz)}</td></tr>`)}</tbody></table></div>`}</div>
-          <div class="card"><h2>Payments</h2>${d.payments.length === 0 ? html`<div class="empty">No payments yet.</div>` : html`<table>
+          <div class="card bk"><h2>Payments</h2>${d.payments.length === 0 ? html`<div class="empty">No payments yet.</div>` : html`<table>
             <tbody>${d.payments.map((p) => html`<tr>
               <td>${p.status === "mismatch" ? badge("critical", "Amount mismatch") : periodsLabel(p.periods ?? [])}<div class="small muted">${p.method} · ${p.reference}</div></td>
               <td class="num">${GHS(p.amount_pesewas)}<div class="small muted">${when(p.paid_at, tz)}</div></td></tr>`)}</tbody></table>`}</div>
         </div>
 
-        <form class="card" method="post" action="/dashboard/clients/${client.id}" style="margin-top:16px">
+        <form class="card bk" method="post" action="/dashboard/clients/${client.id}" style="margin-top:16px">
           <h2>Details</h2>
           ${clientFields(client, false)}
           <div class="checks" style="margin-top:12px"><label><input type="checkbox" name="active" ${client.active ? html`checked` : ""}> Active (untick to pause billing)</label></div>
@@ -383,8 +383,8 @@ export const dashboardRoutes =
       const rows = await paymentList(db);
       const total = rows.filter((p) => p.status === "paid").reduce((s, p) => s + p.amount_pesewas, 0);
       return page(reply, { title: "Payments", active: "payments", flash: flashFrom(req) }, html`
-        <div class="page-head"><div><h1>Payments</h1><div class="muted">${rows.length} payment(s) · ${GHS(total)} received</div></div></div>
-        <div class="card table-scroll">${rows.length === 0 ? html`<div class="empty">No payments yet.</div>` : html`<table>
+        <div class="page-head"><div><div class="eyebrow">Billing // Payments</div><h1>Payments</h1><div class="muted">${rows.length} payment(s) · ${GHS(total)} received</div></div></div>
+        <div class="card bk flush table-scroll">${rows.length === 0 ? html`<div class="empty">No payments yet.</div>` : html`<table>
           <thead><tr><th>Received</th><th>Client</th><th>Covers</th><th>Method</th><th>Reference</th><th class="num">Amount</th></tr></thead>
           <tbody>${rows.map((p) => html`<tr>
             <td>${when(p.paid_at, tz)}</td><td><a href="/dashboard/clients/${p.client_id}">${p.name}</a></td>
@@ -400,9 +400,9 @@ export const dashboardRoutes =
       const tab = (s: string | null, label: string) =>
         html`<a class="${status === s ? "active" : ""}" href="/dashboard/messages${s ? `?status=${s}` : ""}">${label}</a>`;
       return page(reply, { title: "Messages", active: "messages", flash: flashFrom(req) }, html`
-        <div class="page-head"><div><h1>Messages</h1><div class="muted">Bills, reminders, receipts and alerts to you. Failed messages are retried automatically ${cfg.MESSAGE_MAX_ATTEMPTS} times.</div></div></div>
+        <div class="page-head"><div><div class="eyebrow">Billing // Messages</div><h1>Messages</h1><div class="muted">Bills, reminders, receipts and alerts to you. Failed messages are retried automatically ${cfg.MESSAGE_MAX_ATTEMPTS} times.</div></div></div>
         <div class="tabs">${tab(null, "All")}${tab("pending", "Queued")}${tab("sent", "Sent")}${tab("dead", "Failed")}</div>
-        <div class="card table-scroll">${rows.length === 0 ? html`<div class="empty">Nothing here.</div>` : html`<table>
+        <div class="card bk flush table-scroll">${rows.length === 0 ? html`<div class="empty">Nothing here.</div>` : html`<table>
           <thead><tr><th>Created</th><th>To</th><th>Message</th><th>Status</th><th class="num">Attempts</th><th></th></tr></thead>
           <tbody>${rows.map((m) => html`<tr>
             <td>${when(m.created_at, tz)}</td>

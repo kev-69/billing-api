@@ -138,8 +138,10 @@ describe.skipIf(!url)("billing flow (Postgres)", () => {
     expect(view.statusCode).toBe(200);
     expect(view.body).toContain("GHS 500");
     // 2 unpaid + 3 ahead
-    expect(view.body.match(/<option /g)).toHaveLength(5);
-    expect((await page.inject({ method: "POST", url: `/pay/${c.pay_token}`, payload: "months=6", headers: { "content-type": "application/x-www-form-urlencoded" } })).statusCode).toBe(400);
+    expect(view.body.match(/name="months"/g)).toHaveLength(5);
+    const tooMany = await page.inject({ method: "POST", url: `/pay/${c.pay_token}`, payload: "months=6", headers: { "content-type": "application/x-www-form-urlencoded" } });
+    expect(tooMany.statusCode).toBe(303);
+    expect(tooMany.headers.location).toContain(`/pay/${c.pay_token}?err=`);
 
     const res = await page.inject({ method: "POST", url: `/pay/${c.pay_token}`, payload: "months=4", headers: { "content-type": "application/x-www-form-urlencoded" } });
     expect(res.statusCode).toBe(303);
@@ -168,10 +170,14 @@ describe.skipIf(!url)("billing flow (Postgres)", () => {
     // Prepaid months are not billed when their 28th comes round, and the cap now allows 1 more month
     expect((await daily.run(new Date("2027-01-28T09:00:00Z"))).invoicesCreated).toBe(0);
     const later = await page.inject({ url: `/pay/${c.pay_token}` });
-    expect(later.body).toContain("all paid up through February 2027");
+    expect(later.body).toContain("You're all paid up");
+    expect(later.body).toContain("paid through February 2027");
 
     const callback = await page.inject({ url: `/pay/callback?reference=${reference}` });
     expect(callback.body).toContain("Payment received");
+    expect(callback.body).toContain("Thank you, ALPHA.");
+    expect(callback.body).toContain("GHS 1,000");
+    expect(callback.body).not.toContain(reference);
     await page.close();
   });
 
