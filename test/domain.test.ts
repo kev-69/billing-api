@@ -123,9 +123,9 @@ describe("formatting", () => {
     expect(m.html).not.toContain("<script>");
     expect(m.html).toContain("up to 3 months ahead");
     const withArrears = renderMessage("bill", { name: "Ama", period: "December 2026", amount: "250", pay_url: "u", business: "Acme", arrears: " You also have GHS 250 outstanding from November 2026, so the total due is GHS 500.", max_prepaid: "3" });
-    expect(withArrears.html).toContain(">Pay now<");
+    expect(withArrears.html).toContain(">Pay now&nbsp;&rarr;<");
     expect(withArrears.html).toContain("total due is GHS 500");
-    expect(renderMessage("reminder", { name: "Ama", outstanding: "250", unpaid_periods: "November 2026", pay_url: "u", business: "Acme" }).html).toContain(">Pay now<");
+    expect(renderMessage("reminder", { name: "Ama", outstanding: "250", unpaid_periods: "November 2026", pay_url: "u", business: "Acme" }).html).toContain(">Pay now&nbsp;&rarr;<");
     expect(renderMessage("admin_alert", { title: "t", text: "x" }).html).toBeUndefined();
   });
 
