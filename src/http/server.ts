@@ -24,7 +24,13 @@ export interface Deps {
 }
 
 export function buildServer(deps: Deps, opts: { logger?: boolean | object } = {}): FastifyInstance {
-  const app = Fastify({ logger: opts.logger ?? true, trustProxy: true, bodyLimit: 1_000_000 });
+  const app = Fastify({
+    logger: opts.logger ?? true,
+    // Trust exactly one proxy hop (Traefik), so req.ip is the last X-Forwarded-For entry, which Traefik wrote.
+    // Earlier entries are whatever the client sent. See clientIp() for the Cloudflare hop in front of Traefik.
+    trustProxy: (_addr, hop) => hop === 0,
+    bodyLimit: 1_000_000,
+  });
 
   // Keep the raw bytes of JSON bodies: Paystack's webhook signature is computed over them.
   app.addContentTypeParser("application/json", { parseAs: "buffer" }, (req, body, done) => {

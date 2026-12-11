@@ -6,6 +6,7 @@ import { addMonths, periodLabel, periodsLabel } from "../../domain/period.js";
 import { PaymentError } from "../../payments.js";
 import { html, raw, THEME_CSS, type Html } from "../dashboard/html.js";
 import type { Deps } from "../server.js";
+import { htmlSecurityHeaders, scriptHash } from "../security.js";
 
 /**
  * Client-facing pages: the payment page (/pay/:token) and the page Paystack returns to after checkout.
@@ -81,12 +82,11 @@ function page(reply: FastifyReply, opts: { title: string; business: string; body
 </div>
 <script>${raw(PAY_JS)}</script>
 </body></html>`;
-  return reply
+  return htmlSecurityHeaders(reply, { scriptHash: PAY_SCRIPT_HASH, formAction: ["https://checkout.paystack.com", "https://*.paystack.com"] })
     .code(opts.status ?? 200)
     .type("text/html; charset=utf-8")
     .header("Cache-Control", "no-store")
     .header("Referrer-Policy", "no-referrer")
-    .header("X-Frame-Options", "DENY")
     .send(doc.value);
 }
 
@@ -97,6 +97,7 @@ function u(){var c=f.querySelector('input[name=months]:checked');if(c)b.textCont
 f.addEventListener('change',u);u();
 f.addEventListener('submit',function(){b.disabled=true;b.textContent='Opening secure checkout…'});})();
 `;
+const PAY_SCRIPT_HASH = scriptHash(PAY_JS);
 
 /** Compact month range for small screens: "Sep – Nov 2026", "Dec 2026 – Feb 2027", or "September 2026". */
 function shortRange(periods: string[]): string {

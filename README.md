@@ -1,6 +1,11 @@
 # billing-api
 
+[![CI](https://github.com/kev-69/billing-api/actions/workflows/ci.yml/badge.svg)](https://github.com/kev-69/billing-api/actions/workflows/ci.yml)
+[![CodeQL](https://github.com/kev-69/billing-api/actions/workflows/codeql.yml/badge.svg)](https://github.com/kev-69/billing-api/actions/workflows/codeql.yml)
+
 Monthly billing for hosted client sites. It bills each client on the 28th of every month and sends the bill by WhatsApp, SMS or email. Clients pay through Paystack (Mobile Money or card) and get reminders until they've paid. You get an alert when a client goes more than 2 months without paying.
+
+**Security:** see [SECURITY.md](SECURITY.md) for the threat model, the controls behind each entry point, and known residual risks. CI runs tests against real Postgres, plus `npm audit`, gitleaks, Trivy and CodeQL.
 
 ## How it works
 

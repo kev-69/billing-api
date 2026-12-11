@@ -1,4 +1,5 @@
 /** Tiny server-side HTML kit for the dashboard: escaping, layout, badges, stat tiles, bar chart. */
+import { scriptHash } from "../security.js";
 
 export function esc(s: unknown): string {
   return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
@@ -304,3 +305,6 @@ document.querySelectorAll('form[data-confirm]').forEach(function(f){
   f.addEventListener('submit',function(e){if(!confirm(f.dataset.confirm))e.preventDefault()});
 });
 `;
+
+/** CSP hash of the dashboard's one inline script. */
+export const DASHBOARD_SCRIPT_HASH = scriptHash(JS);

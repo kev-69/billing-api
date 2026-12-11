@@ -3,7 +3,7 @@
  *   TEST_DATABASE_URL=postgres://postgres:test@localhost:55432/billing_test npm test
  * The database is wiped before the run. Skipped when TEST_DATABASE_URL is not set.
  */
-import { createHmac } from "node:crypto";
+import { createHash, createHmac } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { loadConfig, type Config } from "../src/config.js";
 import { createPool, type Db } from "../src/db.js";
@@ -398,6 +398,44 @@ describe.skipIf(!url)("billing flow (Postgres)", () => {
 
       const csrf = await app.inject({ method: "POST", url: "/dashboard/jobs/daily", headers: { cookie, origin: "https://evil.example" } });
       expect(csrf.statusCode).toBe(403);
+      await app.close();
+    });
+
+    it("throttles logins by the visitor's real IP behind Cloudflare, without trusting spoofed headers", async () => {
+      const app = buildServer({ db, cfg, payments, daily, admin: new AdminService(db, cfg) }, { logger: false });
+      const EDGE = "172.70.1.1"; // a Cloudflare edge, as Traefik reports it
+      const attempt = (headers: Record<string, string>, password = "wrong") =>
+        app.inject({ method: "POST", url: "/dashboard/login", payload: form({ password }), headers: { ...formHeaders(), ...headers } });
+      const viaEdge = (visitor: string) => ({ "x-forwarded-for": `9.9.9.9, ${EDGE}`, "cf-connecting-ip": visitor });
+
+      for (let i = 0; i < 10; i++) await attempt(viaEdge("41.66.0.1"));
+      expect((await attempt(viaEdge("41.66.0.1"), "correct horse battery")).headers.location).toContain("Too%20many");
+      // Another visitor on the same Cloudflare edge is not locked out by the attacker.
+      expect((await attempt(viaEdge("41.66.0.2"), "correct horse battery")).headers["set-cookie"]).toBeDefined();
+
+      // Without a Cloudflare hop, CF-Connecting-IP and earlier X-Forwarded-For entries are ignored,
+      // so rotating them doesn't buy fresh attempts.
+      for (let i = 0; i < 10; i++) {
+        await attempt({ "x-forwarded-for": `10.0.0.${i}, 203.0.113.9`, "cf-connecting-ip": `10.1.0.${i}` });
+      }
+      expect((await attempt({ "x-forwarded-for": "203.0.113.9", "cf-connecting-ip": "10.9.9.9" }, "correct horse battery")).headers.location)
+        .toContain("Too%20many");
+      await app.close();
+    });
+
+    it("sends a strict Content-Security-Policy whose script hash matches the page's own script", async () => {
+      const app = buildServer({ db, cfg, payments, daily, admin: new AdminService(db, cfg) }, { logger: false });
+      const c = await addClient("alpha", 250);
+      for (const url of ["/dashboard/login", `/pay/${c.pay_token}`]) {
+        const res = await app.inject({ url });
+        const csp = String(res.headers["content-security-policy"]);
+        expect(csp).toContain("default-src 'none'");
+        expect(csp).toContain("frame-ancestors 'none'");
+        expect(res.headers["x-content-type-options"]).toBe("nosniff");
+        const script = res.body.match(/<script>([\s\S]*?)<\/script>/)![1]!;
+        const hash = createHash("sha256").update(script, "utf8").digest("base64");
+        expect(csp).toContain(`script-src 'sha256-${hash}'`);
+      }
       await app.close();
     });
 

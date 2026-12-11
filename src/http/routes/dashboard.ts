@@ -9,10 +9,11 @@ import {
   checkPassword, clearSession, isLoggedIn, LoginThrottle, sameOrigin, setSession,
 } from "../dashboard/auth.js";
 import {
-  badge, barChart, clientStatus, html, invoiceStatus, layout, messageStatus, tile, type Html, type LayoutOpts,
+  badge, barChart, clientStatus, DASHBOARD_SCRIPT_HASH, html, invoiceStatus, layout, messageStatus, tile, type Html, type LayoutOpts,
 } from "../dashboard/html.js";
 import { clientDetail, clientList, messageList, overview, paymentList } from "../dashboard/queries.js";
 import type { Deps } from "../server.js";
+import { clientIp, htmlSecurityHeaders } from "../security.js";
 
 const GHS = (p: number | string) => `GHS ${formatCedis(Number(p))}`;
 const KIND: Record<string, string> = {
@@ -92,10 +93,9 @@ export const dashboardRoutes =
     };
 
     const page = (reply: FastifyReply, opts: Omit<LayoutOpts, "business">, body: Html) =>
-      reply
+      htmlSecurityHeaders(reply, { scriptHash: DASHBOARD_SCRIPT_HASH })
         .type("text/html; charset=utf-8")
         .header("Cache-Control", "no-store")
-        .header("X-Frame-Options", "DENY")
         .header("Referrer-Policy", "same-origin")
         .send(layout({ business: cfg.BUSINESS_NAME, banner: banner(), ...opts }, body));
 
@@ -125,13 +125,13 @@ export const dashboardRoutes =
 
     app.post<{ Body: { password?: string } }>("/login", async (req, reply) => {
       if (!sameOrigin(cfg, req)) return reply.code(403).send("Cross-site request blocked");
-      if (throttle.blocked(req.ip)) return back(reply, "/dashboard/login", "err", "Too many attempts. Try again in 15 minutes.");
+      if (throttle.blocked(clientIp(req))) return back(reply, "/dashboard/login", "err", "Too many attempts. Try again in 15 minutes.");
       if (!checkPassword(cfg, String(req.body?.password ?? ""))) {
-        throttle.fail(req.ip);
-        req.log.warn({ ip: req.ip }, "dashboard login failed");
+        throttle.fail(clientIp(req));
+        req.log.warn({ ip: clientIp(req) }, "dashboard login failed");
         return back(reply, "/dashboard/login", "err", "Wrong password.");
       }
-      throttle.succeed(req.ip);
+      throttle.succeed(clientIp(req));
       setSession(cfg, reply);
       return reply.redirect("/dashboard", 303);
     });
