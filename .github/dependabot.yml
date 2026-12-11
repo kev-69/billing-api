@@ -6,9 +6,21 @@ updates:
     groups:
       dev-dependencies:
         dependency-type: development
+    ignore:
+      # Types must match the Node major we run (24 LTS); bump together with the Dockerfile.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: weekly }
+    groups:
+      # init and analyze must stay on the same CodeQL version.
+      codeql:
+        patterns: ["github/codeql-action*"]
   - package-ecosystem: docker
     directory: /
     schedule: { interval: weekly }
+    ignore:
+      # Stay on the Node LTS line; odd majors (25, 27) are short-lived. Move LTS majors deliberately.
+      - dependency-name: node
+        update-types: ["version-update:semver-major"]
